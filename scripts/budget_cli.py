@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Small local SQLite CLI for the OpenClaw budget skill."""
+"""Small local SQLite CLI for the andromeda-budget-skill."""
 
 from __future__ import annotations
 
@@ -8,7 +8,8 @@ import json
 import sqlite3
 import sys
 import uuid
-from datetime import date, timedelta
+import webbrowser
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any, NamedTuple
@@ -16,6 +17,8 @@ from typing import Any, NamedTuple
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_DB = ROOT / "data" / "budget.db"
+DEFAULT_DASHBOARD_DIR = ROOT / "data" / "dashboard"
+DASHBOARD_TEMPLATE = ROOT / "dashboard" / "template.html"
 VALID_ADJUSTMENT_REASONS = {"correction", "fee", "reconcile", "opening", "credit-limit"}
 
 
@@ -609,6 +612,143 @@ def cmd_doctor(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
+def signed_amount_expression() -> str:
+    return """
+        CASE c.type
+            WHEN 'income' THEN t.amount
+            WHEN 'expense' THEN -t.amount
+            WHEN 'system' THEN
+                CASE c.name
+                    WHEN 'System - Inflow' THEN t.amount
+                    WHEN 'System - Outflow' THEN -t.amount
+                    ELSE 0
+                END
+            ELSE 0
+        END
+    """
+
+
+def build_dashboard_snapshot(conn: sqlite3.Connection) -> dict[str, Any]:
+    counts = get_counts(conn)
+    wallets = [
+        {
+            "id": int(row["id"]),
+            "name": row["name"],
+            "initial_balance": money(row["initial_balance"]),
+        }
+        for row in conn.execute(
+            "SELECT id, name, initial_balance FROM wallets ORDER BY id"
+        ).fetchall()
+    ]
+    categories = [
+        {
+            "id": int(row["id"]),
+            "name": row["name"],
+            "parent_id": row["parent_id"],
+            "parent_name": row["parent_name"],
+            "type": row["type"],
+        }
+        for row in conn.execute(
+            """
+            SELECT c.id, c.name, c.parent_id, p.name AS parent_name, c.type
+            FROM categories c
+            LEFT JOIN categories p ON p.id = c.parent_id
+            ORDER BY COALESCE(p.name, c.name), c.parent_id IS NOT NULL, c.name
+            """
+        ).fetchall()
+    ]
+    transactions = [
+        {
+            "id": int(row["id"]),
+            "date": row["date"],
+            "amount": money(row["amount"]),
+            "signed_amount": money(row["signed_amount"]),
+            "wallet": row["wallet"],
+            "category": row["category"],
+            "top_category": row["top_category"],
+            "type": row["type"],
+            "commentary": row["commentary"] or "",
+            "source": row["source"] or "",
+            "transfer_group": row["transfer_group"] or "",
+            "adjustment_reason": row["adjustment_reason"] or "",
+        }
+        for row in conn.execute(
+            f"""
+            SELECT
+                t.id,
+                t.date,
+                t.amount,
+                ROUND({signed_amount_expression()}, 2) AS signed_amount,
+                w.name AS wallet,
+                c.name AS category,
+                p.name AS top_category,
+                c.type AS type,
+                t.commentary,
+                t.source,
+                t.transfer_group,
+                t.adjustment_reason
+            FROM transactions t
+            JOIN wallets w ON w.id = t.wallet_id
+            JOIN categories c ON c.id = t.category_id
+            JOIN categories p ON p.id = c.parent_id
+            ORDER BY t.date, t.id
+            """
+        ).fetchall()
+    ]
+    date_row = conn.execute(
+        "SELECT MIN(date) AS start, MAX(date) AS end FROM transactions"
+    ).fetchone()
+    return {
+        "generated_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+        "date_range": {"start": date_row["start"], "end": date_row["end"]},
+        "counts": counts,
+        "wallets": wallets,
+        "categories": categories,
+        "transactions": transactions,
+    }
+
+
+def render_dashboard_html(snapshot: dict[str, Any]) -> str:
+    if not DASHBOARD_TEMPLATE.exists():
+        raise BudgetError(f"Dashboard template does not exist: {DASHBOARD_TEMPLATE}")
+    snapshot_json = json.dumps(snapshot, ensure_ascii=False, sort_keys=True)
+    snapshot_json = snapshot_json.replace("</", "<\\/")
+    template = DASHBOARD_TEMPLATE.read_text(encoding="utf-8")
+    placeholder = "__DASHBOARD_DATA_PLACEHOLDER__"
+    if placeholder not in template:
+        raise BudgetError("Dashboard template is missing the data placeholder")
+    return template.replace(placeholder, snapshot_json)
+
+
+def cmd_dashboard(args: argparse.Namespace) -> dict[str, Any]:
+    db_path = Path(args.db)
+    if not db_path.exists():
+        raise BudgetError(f"Database does not exist: {db_path}")
+    output_dir = Path(args.output_dir) if args.output_dir else DEFAULT_DASHBOARD_DIR
+    output_dir.mkdir(parents=True, exist_ok=True)
+    data_path = output_dir / "dashboard-data.json"
+    html_path = output_dir / "dashboard.html"
+    with connect(db_path) as conn:
+        snapshot = build_dashboard_snapshot(conn)
+    data_path.write_text(
+        json.dumps(snapshot, ensure_ascii=False, indent=2, sort_keys=True),
+        encoding="utf-8",
+    )
+    html_path.write_text(render_dashboard_html(snapshot), encoding="utf-8")
+    opened = False
+    if args.open:
+        opened = webbrowser.open(html_path.resolve().as_uri())
+    return {
+        "ok": True,
+        "data_path": str(data_path),
+        "html_path": str(html_path),
+        "opened": opened,
+        "generated_at": snapshot["generated_at"],
+        "date_range": snapshot["date_range"],
+        "counts": snapshot["counts"],
+    }
+
+
 def print_human(payload: dict[str, Any]) -> None:
     if "wallets" in payload:
         for row in payload["wallets"]:
@@ -643,7 +783,7 @@ def add_dry_run(subparser: argparse.ArgumentParser) -> None:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="OpenClaw budget skill CLI")
+    parser = argparse.ArgumentParser(description="andromeda-budget-skill CLI")
     parser.add_argument("--db", default=str(DEFAULT_DB), help="SQLite database path")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -718,6 +858,13 @@ def build_parser() -> argparse.ArgumentParser:
     add_db(doctor)
     add_common(doctor)
     doctor.set_defaults(func=cmd_doctor)
+
+    dashboard = subparsers.add_parser("dashboard", help="Generate and open the local HTML dashboard")
+    dashboard.add_argument("--output-dir", help="Directory for generated dashboard files")
+    dashboard.add_argument("--open", action="store_true", help="Open the generated dashboard HTML")
+    add_db(dashboard)
+    add_common(dashboard)
+    dashboard.set_defaults(func=cmd_dashboard)
 
     return parser
 

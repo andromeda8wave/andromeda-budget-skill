@@ -1,13 +1,13 @@
 ---
 memento:
-  description: "Public-safe operational memory for the OpenClaw Budget Skill: facts, project blocks, procedures, map, and verification sources for a new AI session."
+  description: "Public-safe operational memory for the andromeda-budget-skill: facts, project blocks, procedures, map, and verification sources for a new AI session."
   language: "ru"
-  scope: "openclaw-budget-skill public repository"
+  scope: "andromeda-budget-skill public repository"
   privacy: "No real transactions, balances, bank names, local user paths, credentials, or private database contents."
-  last_updated: "2026-05-08"
+  last_updated: "2026-05-19"
 ---
 
-# Memento: OpenClaw Budget Skill
+# Memento: andromeda-budget-skill
 
 Этот файл - сжатая операционная память проекта. Его задача - быстро ввести новую ИИ-сессию в контекст публичного скилла, не раскрывая персональные финансовые данные.
 
@@ -25,6 +25,9 @@ memento:
 - Скилл не даёт финансовых, кредитных, инвестиционных или affordability-советов; он сообщает только факты из базы.
 - Перед публикацией обязательно прогонять privacy gate и проверять tracked files.
 - Для финансовой и технической логики перед применением в новом окружении проверяй актуальные официальные источники и локальные тесты.
+- Публичный статус: standalone repo подготовлен локально; public push остаётся отдельным действием только после явного подтверждения человека.
+- Частные импорты, реальные остатки, реальные кошельки и staging-файлы относятся к private deployment и не должны попадать в этот публичный Memento.
+- Следующие вероятные направления развития: безопасный CSV import workflow, команды управления справочниками и дальнейшая полировка локального HTML dashboard.
 
 ## 2. Полароиды: смысловые блоки системы
 
@@ -135,6 +138,42 @@ memento:
 Вход: public repo state.
 
 Выход: documentation set ready for GitHub.
+
+### P7. Частный импорт и эксплуатационный workflow
+
+Статус: активный для частной установки, не часть публичного пакета. Причина: скилл уже используется с реальными данными, но repo должен оставаться public-safe.
+
+Описание: private deployment может пересобирать локальную базу из staging CSV, применять сверочные корректировки и проверять итоги через CLI/SQL diagnostics. Эти действия документируются только как общий алгоритм, без реальных файлов, кошельков, сумм и комментариев.
+
+Зачем нужно: сохранить опыт безопасной миграции и импорта, не загрязняя публичный repo персональными данными.
+
+Ключевые правила: перед очисткой или миграцией делать timestamped backup; импортировать в контролируемом порядке; использовать deterministic `source` и `fingerprint`; после каждого этапа проверять row counts, контрольные суммы, `doctor`, `integrity_check` и `foreign_key_check`.
+
+Типовые ошибки: импортировать поверх старых данных без идемпотентности; считать system transfers расходами; потерять одиночные корректировки; записать в публичную документацию реальные остатки или названия счетов.
+
+Проверка: сверить количество строк, месячные суммы, известность категорий и кошельков; убедиться, что нет top-level transactions и child budgets.
+
+Вход: private staging CSV и private DB copy.
+
+Выход: валидная private DB, а в public repo остаются только generic алгоритмы.
+
+### P8. HTML dashboard
+
+Статус: активный. Причина: v1 реализован как self-contained HTML, который генерируется из локальной SQLite-базы.
+
+Описание: dashboard - лёгкий локальный read-only HTML-интерфейс в визуальном стандарте Codex Aurora Glass. CLI обновляет private JSON snapshot и генерирует self-contained HTML, который можно открыть через `file://` без локального сервера.
+
+Зачем нужно: дать человеку быстрый визуальный обзор без тяжёлой BI-системы и без передачи данных во внешние сервисы.
+
+Ключевые правила: локальная работа, минимум сложности, фильтры по году/датам/кошелькам/категориям/транзакциям, аккуратная типографика, не перегружать экран декоративными элементами. Визуальный слой: светлый aurora background, frosted-glass panels, Codex-like system typography, cyan/violet/blue gradients, no external fonts/CDNs. Dashboard начинается сразу с filters panel, без metadata/header блока. Year filter должен быстро переключать доступные годы, а ручной ввод дат переводит период в Custom. Таблицы должны выглядеть как единая transparent glass surface; sticky headers/first column не должны превращаться в отдельные белые плашки. Top categories отображаются круговой диаграммой, total размещается в правой колонке над легендой и не перекрывает donut. Cumulative net cash flow показывает накопленный результат `income - expense` от нуля по месяцам выбранного периода; system movements в этой линии не учитываются. Selected category breakdown - treemap-прямоугольник с собственным selector: по умолчанию Auto/largest, но пользователь может выбрать любую top-level expense category независимо от глобального Top category filter; год/даты/кошельки/search при этом учитываются. Ending balance по кошелькам живёт рядом с monthly cash flow. Generated `data/dashboard/` files are private and ignored.
+
+Типовые ошибки: строить громоздкую SaaS-панель вместо личного инструмента; смешивать системные переводы с расходами; не показывать cash flow bridge; раскрывать private data в public examples или tracked files.
+
+Проверка: `dashboard --json` должен создавать JSON и HTML, dashboard должен открываться локально, корректно фильтровать данные, совпадать по totals с CLI reports и не зависеть от external finance services.
+
+Вход: локальная SQLite DB.
+
+Выход: private JSON snapshot and generated self-contained HTML.
 
 ## 3. Бумажки: алгоритмы и инструкции
 
@@ -259,19 +298,63 @@ memento:
 
 Финальный результат: evidence-backed decision to migrate or stop.
 
+### A7. Импортируй staging CSV в частную базу
+
+Когда использовать: нужно загрузить исторические или банковские CSV в private deployment.
+
+Входные данные: private DB path, staging CSV, ожидаемый формат колонок, маппинг кошельков и категорий.
+
+Действия:
+
+1. Создай timestamped backup live DB.
+2. Валидируй CSV отдельно: headers, даты, положительные суммы, known wallets, known child categories, пустые обязательные поля.
+3. Нормализуй даты и суммы в staging artifact вне public tracked files.
+4. Проставь `source` и deterministic `fingerprint` для каждой строки.
+5. Импортируй партиями; после каждой партии зафиксируй row count и контрольные суммы.
+6. Для парных переводов заполняй общий `transfer_group`.
+7. Для одиночных system rows заполняй `adjustment_reason`.
+8. Запусти `doctor`, `PRAGMA integrity_check`, `PRAGMA foreign_key_check`.
+9. Сверь итоги по годам, месяцам, кошелькам и категориям.
+
+Контрольные точки: нет validation errors; нет top-level transactions; нет child budgets; totals совпадают с source/staging; повторный импорт не создаёт дублей.
+
+При ошибках: останови импорт, сохрани report, не исправляй реальные данные догадками; уточни маппинг или нормализацию и повтори на backup/copy.
+
+Финальный результат: private DB обновлена, public repo не содержит реальных CSV или чисел.
+
+### A8. Обнови и открой локальный HTML dashboard
+
+Когда использовать: пользователь просит "открыть дашборд", "показать dashboard" или "обновить dashboard".
+
+Входные данные: DB path, optional output directory.
+
+Действия:
+
+1. Выполни `python3 scripts/budget_cli.py dashboard --open --json`.
+2. Убедись, что команда обновила private JSON snapshot и self-contained HTML.
+3. Если пользователь просит только обновить, можно запускать без `--open`.
+4. При проверке сверяй generated totals с CLI `balance`, `report` и SQL контрольными суммами.
+5. Убедись, что public examples используют synthetic data only.
+
+Контрольные точки: интерфейс локальный, быстрый, не перегруженный, readable и glass-style; первый экран начинается с filters panel; year filter выставляет даты выбранного года; breakdown selector меняет treemap без изменения других графиков; cumulative net cash flow меняется вместе с периодом и фильтрами; таблицы не имеют контрастных белых sticky-плашек; фильтры меняют KPI, pie chart, treemap, monthly cash flow, wallet ending balances и transaction list; pie total не перекрывает donut; totals совпадают с источником; нет external resources; generated files ignored by git.
+
+При ошибках: сначала проверь snapshot и правила знаков; затем UI bindings; не чинить расхождения косметикой.
+
+Финальный результат: dashboard открыт или обновлён, данные не покинули локальную машину.
+
 ## 4. Настенная карта / схема
 
 ### Индекс материала
 
-- T1-T12: project invariants, privacy, CLI-first behavior, category rules, advice boundary.
-- P1-P6: package, agent interface, schema, CLI runtime, privacy gate, documentation.
-- A1-A6: setup, write, transfer/adjust, reports, privacy gate, migration rehearsal.
-- D1-D8: local project files and external docs used as verification sources.
+- T1-T15: project invariants, privacy, CLI-first behavior, category rules, advice boundary, private/public boundary, next development directions.
+- P1-P8: package, agent interface, schema, CLI runtime, privacy gate, documentation, private import workflow, HTML dashboard.
+- A1-A8: setup, write, transfer/adjust, reports, privacy gate, migration rehearsal, private CSV import, dashboard update/open.
+- D1-D9: local project files, Memento instruction, and verification sources.
 
 ### Директория проекта и привязка полароидов
 
 ```text
-openclaw-budget-skill/
+andromeda-budget-skill/
 ├── SKILL.md                         # P2
 ├── README.md                        # P1, P6
 ├── Memento.md                       # P6
@@ -279,6 +362,8 @@ openclaw-budget-skill/
 ├── docs/
 │   ├── GETTING_STARTED.md           # P6, A1-A4
 │   └── SCHEMA.md                    # P3
+├── dashboard/
+│   └── template.html                # P8
 ├── migrations/
 │   └── 001_init.sql                 # P3
 ├── seeds/
@@ -303,13 +388,14 @@ openclaw-budget-skill/
 
 ### Текущее место на маршруте
 
-Проект находится после initial hardening implementation: CLI, schema, docs, tests и local commit готовы. Следующий узел маршрута - review and GitHub remote creation/push только после отдельного подтверждения.
+Проект находится после initial hardening implementation and dashboard v1: CLI, schema, docs, tests и dashboard template обновлены локально. Следующие узлы маршрута - review/privacy gate, local commit, GitHub remote creation/push только после отдельного подтверждения, затем развитие import tooling and dashboard polish.
 
 ### Блокеры и риски
 
 - Нет remote push approval в этом Memento; не пушить автоматически.
 - Нет dedicated command для добавления wallets/categories; сейчас defaults and aliases ограничены seed data.
 - Import pipeline из bank exports/screenshots не реализован в v1.
+- HTML dashboard v1 следует проверять на fresh local snapshot перед пользовательской демонстрацией.
 - Double-entry accounting и advanced credit tracking intentionally out of scope.
 - Privacy scan must evolve with real contributor workflows.
 
@@ -319,6 +405,7 @@ openclaw-budget-skill/
 - P2: выбран CLI-first вместо raw SQL instructions, потому что agent-written SQL fragile for finance data.
 - P3: оставлена simple SQLite budget model вместо double-entry rewrite, потому что v1 scope - hardening existing workflow.
 - P5: public repo ships schema + seeds only, not demo DB, потому что даже anonymized DB повышает риск privacy mistakes.
+- P7: private import procedures не переносятся в public repo как реальные файлы, потому что staging data is sensitive.
 
 ### Mermaid-схема процесса
 
@@ -333,11 +420,15 @@ flowchart TD
     D --> G["adjust single system row"]
     D --> H["set top-level budget"]
     D --> I["report, weekly, or balance"]
+    D --> R["private CSV import workflow"]
+    D --> S["local HTML dashboard"]
     E --> J["CLI writes parameterized SQLite"]
     F --> J
     G --> J
     H --> J
+    R --> J
     I --> K["CLI reads SQLite"]
+    S --> K
     J --> L["doctor and tests for verification"]
     K --> M["Factual response only"]
     L --> M
@@ -353,7 +444,7 @@ flowchart TD
 
 Подтверждает: agent-facing workflow, setup, commands, advice boundary, category reference.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, repository source of truth for agent behavior.
 
@@ -363,7 +454,7 @@ flowchart TD
 
 Подтверждает: CLI commands, parameterized writes, JSON errors, idempotency, transfer and adjustment behavior.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, executable implementation.
 
@@ -373,7 +464,7 @@ flowchart TD
 
 Подтверждает: SQLite schema, triggers, indexes, guardrails, core and hardening tables.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, schema source.
 
@@ -383,7 +474,7 @@ flowchart TD
 
 Подтверждает: public generic categories, wallets, and aliases.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, seed source.
 
@@ -393,7 +484,7 @@ flowchart TD
 
 Подтверждает: tested behavior for init, add, validation, transfer, adjustment, budget, report, idempotency, weekly reports, and post-command `--db`.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, automated regression checks.
 
@@ -403,7 +494,7 @@ flowchart TD
 
 Подтверждает: publish checklist and ignored private artifact classes.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, privacy policy in repo.
 
@@ -415,7 +506,7 @@ flowchart TD
 
 Подтверждает: skills are AgentSkills-compatible folders with `SKILL.md`; workspace skills live under `<workspace>/skills`.
 
-Дата доступа: 2026-05-08.
+Дата доступа: 2026-05-19.
 
 Доверие: высокое, official docs; проверить актуальность перед changing installation guidance.
 
@@ -425,16 +516,27 @@ flowchart TD
 
 Подтверждает: required five-layer structure, metadata, language, and quality rules for `Memento.md`.
 
-Дата проверки: 2026-05-08.
+Дата проверки: 2026-05-19.
 
 Доверие: высокое, direct project instruction.
 
 Опираются: весь файл.
 
+### D9. Private import and dashboard planning experience
+
+Подтверждает: practical lessons should be stored as public-safe algorithms, not as real finance data or local artifacts.
+
+Дата проверки: 2026-05-19.
+
+Доверие: среднее-высокое, based on current project work; implementation details require tests before being made reusable.
+
+Опираются: T13-T15, P7-P8, A7-A8.
+
 ### Missing pages
 
 - Нет public release URL, потому что remote push ещё не выполнен.
-- Нет user-facing import guide for bank exports; import is outside v1.
+- Нет user-facing import guide for bank exports; import workflow пока описан как private-safe algorithm.
+- Нет dedicated synthetic dashboard fixture beyond unit-test generated data; можно добавить перед public release.
 - Нет maintainer release checklist beyond current privacy gate; добавить перед first public release.
 - Нет compatibility matrix for Python versions and operating systems; текущий минимум указан как Python 3.10+.
 

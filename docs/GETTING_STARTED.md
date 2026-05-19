@@ -59,6 +59,17 @@ python3 scripts/budget_cli.py report --month 2026-02 --json
 python3 scripts/budget_cli.py weekly --start 2026-02-08 --json
 ```
 
+## Dashboard
+
+Generate and open the local read-only dashboard:
+
+```bash
+python3 scripts/budget_cli.py dashboard --open --json
+```
+
+This refreshes ignored files under `data/dashboard/`. They may contain private
+financial data, so do not commit them.
+
 ## Use Another Database Path
 
 ```bash

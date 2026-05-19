@@ -8,6 +8,8 @@ data/*.bak*
 data/*backup*
 data/*.dump
 data/*.export
+data/*.json
+data/dashboard/
 
 raw/
 exports/

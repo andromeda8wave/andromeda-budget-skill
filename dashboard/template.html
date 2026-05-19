@@ -1,0 +1,1257 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Budget Dashboard</title>
+  <style>
+    /* Codex Aurora Glass */
+    :root {
+      --bg: #eef7ff;
+      --surface: rgba(255, 255, 255, 0.68);
+      --surface-strong: rgba(255, 255, 255, 0.82);
+      --surface-2: rgba(239, 247, 255, 0.64);
+      --ink: #101827;
+      --muted: #5d6d82;
+      --border: rgba(255, 255, 255, 0.58);
+      --line: rgba(96, 116, 143, 0.16);
+      --accent: #15b8d6;
+      --accent-2: #646cff;
+      --accent-3: #b55cff;
+      --income: #18a77a;
+      --expense: #f05f67;
+      --system: #895cff;
+      --amber: #f0a64a;
+      --shadow: 0 24px 70px rgba(24, 42, 74, 0.16);
+      --inner-glow: inset 0 1px 0 rgba(255, 255, 255, 0.82), inset 0 -1px 0 rgba(255, 255, 255, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(1200px 720px at 10% -10%, rgba(72, 213, 255, 0.58), transparent 60%),
+        radial-gradient(1100px 680px at 88% 3%, rgba(144, 103, 255, 0.48), transparent 58%),
+        radial-gradient(900px 620px at 48% 42%, rgba(255, 255, 255, 0.92), transparent 56%),
+        linear-gradient(145deg, #f7fbff 0%, #edf7ff 44%, #f9f5ff 100%);
+      background-attachment: fixed;
+      color: var(--ink);
+      font-family: Inter, Geist, "SF Pro Display", "Segoe UI", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    body::before {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      pointer-events: none;
+      content: "";
+      background:
+        linear-gradient(115deg, rgba(255, 255, 255, 0.2), transparent 38%, rgba(255, 255, 255, 0.38)),
+        repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 1px, transparent 1px 92px);
+      mix-blend-mode: soft-light;
+    }
+
+    body::after {
+      position: fixed;
+      inset: 0;
+      z-index: -1;
+      pointer-events: none;
+      content: "";
+      background-image: linear-gradient(rgba(16, 24, 39, 0.026) 1px, transparent 1px), linear-gradient(90deg, rgba(16, 24, 39, 0.022) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 78%);
+      -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.65), transparent 78%);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .shell {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 20px 28px 42px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(118px, 1fr));
+      gap: 11px;
+      padding: 15px;
+      margin-bottom: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--shadow), var(--inner-glow);
+    }
+
+    .field {
+      min-width: 0;
+    }
+
+    .field label {
+      display: block;
+      margin-bottom: 5px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 740;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+    }
+
+    .field input,
+    .field select {
+      width: 100%;
+      height: 38px;
+      padding: 0 11px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px solid rgba(123, 148, 182, 0.28);
+      border-radius: 8px;
+      outline: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+    }
+
+    .field input:focus,
+    .field select:focus {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 4px rgba(21, 184, 214, 0.16), 0 0 28px rgba(100, 108, 255, 0.14);
+    }
+
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 36px;
+      color: var(--ink);
+      font-weight: 540;
+    }
+
+    .toggle input {
+      width: 16px;
+      height: 16px;
+    }
+
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi,
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: var(--shadow), var(--inner-glow);
+    }
+
+    .kpi {
+      position: relative;
+      min-height: 104px;
+      overflow: hidden;
+      padding: 15px;
+    }
+
+    .kpi::before {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      content: "";
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.68), transparent 48%, rgba(21, 184, 214, 0.1));
+    }
+
+    .kpi .label {
+      position: relative;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 760;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .kpi .value {
+      position: relative;
+      margin-top: 10px;
+      font-size: 27px;
+      font-weight: 820;
+      line-height: 1.05;
+      word-break: break-word;
+    }
+
+    .kpi .note {
+      position: relative;
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .panel {
+      min-width: 0;
+      padding: 17px;
+    }
+
+    .panel h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+      font-weight: 780;
+      letter-spacing: 0;
+    }
+
+    .panel-heading {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 12px;
+    }
+
+    .panel-heading h2 {
+      margin: 0;
+    }
+
+    .panel-select {
+      display: grid;
+      gap: 4px;
+      min-width: 190px;
+    }
+
+    .panel-select label {
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 740;
+      letter-spacing: 0.055em;
+      text-transform: uppercase;
+    }
+
+    .panel-select select {
+      width: 100%;
+      height: 34px;
+      padding: 0 10px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.62);
+      border: 1px solid rgba(123, 148, 182, 0.24);
+      border-radius: 8px;
+      outline: none;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+    }
+
+    .panel-select select:focus {
+      border-color: var(--accent);
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: 0 0 0 4px rgba(21, 184, 214, 0.14);
+    }
+
+    .panel h3 {
+      margin: 18px 0 10px;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 760;
+      letter-spacing: 0;
+    }
+
+    .chart {
+      width: 100%;
+      min-height: 260px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      margin-right: 5px;
+      border-radius: 50%;
+      vertical-align: middle;
+    }
+
+    .pie-layout {
+      display: grid;
+      grid-template-columns: minmax(190px, 260px) minmax(240px, 1fr);
+      gap: 20px;
+      align-items: center;
+      min-height: 260px;
+    }
+
+    .pie-svg {
+      width: 100%;
+      max-width: 260px;
+      justify-self: center;
+      filter: drop-shadow(0 18px 28px rgba(62, 81, 140, 0.17));
+    }
+
+    .pie-figure {
+      display: grid;
+      justify-items: center;
+      min-width: 0;
+    }
+
+    .pie-side {
+      display: grid;
+      gap: 12px;
+      align-content: center;
+      min-width: 0;
+    }
+
+    .pie-total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 14px;
+      width: 100%;
+      padding: 8px 12px;
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.44);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.74);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .pie-total-label {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 720;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    .pie-total-value {
+      font-size: 17px;
+      font-weight: 820;
+      line-height: 1.12;
+      text-align: right;
+    }
+
+    .chart-legend {
+      display: grid;
+      gap: 9px;
+      align-content: center;
+    }
+
+    .legend-row {
+      display: grid;
+      grid-template-columns: 12px minmax(80px, 1fr) 84px 48px;
+      gap: 9px;
+      align-items: center;
+      min-width: 0;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    .legend-label {
+      overflow: hidden;
+      color: var(--ink);
+      font-weight: 620;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .legend-value,
+    .legend-share {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .treemap {
+      position: relative;
+      width: 100%;
+      min-height: 260px;
+      overflow: hidden;
+      background: var(--surface-2);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 8px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .treemap-tile {
+      position: absolute;
+      overflow: hidden;
+      padding: 8px;
+      color: #fff;
+      border: 2px solid rgba(255, 255, 255, 0.82);
+      border-radius: 6px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.34), 0 12px 24px rgba(37, 58, 92, 0.12);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+    }
+
+    .treemap-name {
+      overflow: hidden;
+      font-size: 13px;
+      font-weight: 760;
+      line-height: 1.15;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .treemap-value {
+      margin-top: 3px;
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+      opacity: 0.9;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow: auto;
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.64);
+    }
+
+    .table-wrap + h3 {
+      margin-top: 18px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: rgba(255, 255, 255, 0.16);
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--line);
+      background: rgba(255, 255, 255, 0.18);
+      text-align: right;
+      white-space: nowrap;
+    }
+
+    tbody tr:nth-child(even) td {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    th:first-child,
+    td:first-child {
+      position: sticky;
+      left: 0;
+      z-index: 1;
+      text-align: left;
+      background: rgba(255, 255, 255, 0.18);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+
+    tbody tr:nth-child(even) td:first-child {
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    th {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 760;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      background: rgba(245, 251, 255, 0.32);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+
+    thead th:first-child {
+      z-index: 2;
+      background: rgba(245, 251, 255, 0.32);
+    }
+
+    tbody tr:hover td {
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    tbody tr:hover td:first-child {
+      background: rgba(255, 255, 255, 0.34);
+    }
+
+    .amount-pos {
+      color: var(--income);
+      font-weight: 760;
+    }
+
+    .amount-neg {
+      color: var(--expense);
+      font-weight: 760;
+    }
+
+    .amount-system {
+      color: var(--system);
+      font-weight: 760;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      height: 22px;
+      padding: 0 8px;
+      color: var(--muted);
+      background: rgba(255, 255, 255, 0.54);
+      border: 1px solid rgba(255, 255, 255, 0.68);
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .transactions {
+      margin-top: 18px;
+    }
+
+    .tx-comment {
+      max-width: 420px;
+      overflow: hidden;
+      color: var(--muted);
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty {
+      padding: 30px;
+      color: var(--muted);
+      text-align: center;
+      background: rgba(255, 255, 255, 0.36);
+      border-radius: 8px;
+    }
+
+    @media (max-width: 1100px) {
+      .filters {
+        grid-template-columns: repeat(3, minmax(150px, 1fr));
+      }
+
+      .kpis {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .pie-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .panel-heading {
+        align-items: stretch;
+        flex-direction: column;
+      }
+
+      .panel-select {
+        min-width: 0;
+      }
+    }
+
+    @media (max-width: 720px) {
+      .shell {
+        padding: 18px;
+      }
+
+      .filters,
+      .kpis {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <section class="filters" aria-label="Dashboard filters">
+      <div class="field">
+        <label for="year-filter">Year</label>
+        <select id="year-filter"></select>
+      </div>
+      <div class="field">
+        <label for="date-start">From</label>
+        <input id="date-start" type="date">
+      </div>
+      <div class="field">
+        <label for="date-end">To</label>
+        <input id="date-end" type="date">
+      </div>
+      <div class="field">
+        <label for="wallet-filter">Wallet</label>
+        <select id="wallet-filter"></select>
+      </div>
+      <div class="field">
+        <label for="top-filter">Top category</label>
+        <select id="top-filter"></select>
+      </div>
+      <div class="field">
+        <label for="category-filter">Category</label>
+        <select id="category-filter"></select>
+      </div>
+      <div class="field">
+        <label for="type-filter">Type</label>
+        <select id="type-filter">
+          <option value="">All</option>
+          <option value="income">Income</option>
+          <option value="expense">Expense</option>
+          <option value="system">System</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="search-filter">Search</label>
+        <input id="search-filter" type="search" placeholder="Comment, wallet, category">
+      </div>
+      <div class="field">
+        <label>Legacy</label>
+        <span class="toggle"><input id="hide-legacy" type="checkbox"> Hide legacy wallets</span>
+      </div>
+    </section>
+
+    <section class="kpis" aria-label="Key numbers">
+      <div class="kpi"><div class="label">Income</div><div class="value amount-pos" id="kpi-income">0</div><div class="note">Filtered period</div></div>
+      <div class="kpi"><div class="label">Expenses</div><div class="value amount-neg" id="kpi-expense">0</div><div class="note">System excluded</div></div>
+      <div class="kpi"><div class="label">Net cash flow</div><div class="value" id="kpi-net">0</div><div class="note">Income minus expenses</div></div>
+      <div class="kpi"><div class="label">Avg monthly expense</div><div class="value" id="kpi-average">0</div><div class="note">Filtered months</div></div>
+    </section>
+
+    <section class="grid" aria-label="Charts">
+      <article class="panel">
+        <h2>Income, expenses, net</h2>
+        <div id="monthly-chart" class="chart"></div>
+        <div class="legend">
+          <span><i class="dot" style="background: var(--income)"></i>Income</span>
+          <span><i class="dot" style="background: var(--expense)"></i>Expenses</span>
+          <span><i class="dot" style="background: var(--accent-2)"></i>Net</span>
+        </div>
+      </article>
+      <article class="panel">
+        <h2>Expenses by top category</h2>
+        <div id="category-chart" class="chart"></div>
+      </article>
+      <article class="panel">
+        <h2>Cumulative net cash flow</h2>
+        <div id="cumulative-net-chart" class="chart"></div>
+      </article>
+      <article class="panel">
+        <div class="panel-heading">
+          <h2>Selected category breakdown</h2>
+          <div class="panel-select">
+            <label for="breakdown-filter">Breakdown</label>
+            <select id="breakdown-filter"></select>
+          </div>
+        </div>
+        <div id="breakdown-chart" class="chart"></div>
+      </article>
+    </section>
+
+    <section class="panel" aria-label="Monthly cash flow">
+      <h2>Monthly cash flow</h2>
+      <div id="cashflow-table" class="table-wrap"></div>
+      <h3>Ending balance by wallet</h3>
+      <div id="wallet-balance-table" class="table-wrap"></div>
+    </section>
+
+    <section class="panel transactions" aria-label="Transactions">
+      <h2>Transactions</h2>
+      <div id="transactions-table" class="table-wrap"></div>
+    </section>
+  </main>
+
+  <script>
+    window.__BUDGET_DASHBOARD_DATA__ = __DASHBOARD_DATA_PLACEHOLDER__;
+
+    const data = window.__BUDGET_DASHBOARD_DATA__;
+    const tx = data.transactions || [];
+    const wallets = data.wallets || [];
+    const categories = data.categories || [];
+    const fullFormatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, minimumFractionDigits: 2 });
+    const byId = new Map([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
+    const chartColors = ["#15b8d6", "#646cff", "#b55cff", "#18a77a", "#f05f67", "#f0a64a", "#2f7df4", "#7f8ea3", "#00a7a7", "#d764a5"];
+
+    const state = {
+      year: "",
+      start: data.date_range.start || "",
+      end: data.date_range.end || "",
+      wallet: "",
+      top: "",
+      category: "",
+      breakdownTop: "",
+      type: "",
+      search: "",
+      hideLegacy: false
+    };
+
+    function money(value) {
+      return fullFormatter.format(round(value));
+    }
+
+    function round(value) {
+      return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/[&<>"']/g, char => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;"
+      }[char]));
+    }
+
+    function monthKey(date) {
+      return date.slice(0, 7);
+    }
+
+    function addMonths(date, amount) {
+      const [year, month, day] = date.split("-").map(Number);
+      const next = new Date(Date.UTC(year, month - 1, day));
+      next.setUTCMonth(next.getUTCMonth() + amount);
+      return next.toISOString().slice(0, 10);
+    }
+
+    function addDays(date, amount) {
+      const [year, month, day] = date.split("-").map(Number);
+      const next = new Date(Date.UTC(year, month - 1, day));
+      next.setUTCDate(next.getUTCDate() + amount);
+      return next.toISOString().slice(0, 10);
+    }
+
+    function monthStart(month) {
+      return `${month}-01`;
+    }
+
+    function monthEndExclusive(month) {
+      return addMonths(`${month}-01`, 1);
+    }
+
+    function monthRange(startDate, endDate) {
+      if (!startDate || !endDate) return [];
+      const months = [];
+      let cursor = monthKey(startDate);
+      const last = monthKey(endDate);
+      while (cursor <= last) {
+        months.push(cursor);
+        cursor = monthKey(addMonths(`${cursor}-01`, 1));
+      }
+      return months;
+    }
+
+    function availableYears() {
+      const years = [...new Set(tx.map(row => row.date.slice(0, 4)).filter(Boolean))].sort();
+      if (years.length || !data.date_range.start || !data.date_range.end) return years;
+      const startYear = Number(data.date_range.start.slice(0, 4));
+      const endYear = Number(data.date_range.end.slice(0, 4));
+      for (let year = startYear; year <= endYear; year += 1) years.push(String(year));
+      return years;
+    }
+
+    function syncYearFromDates() {
+      const matched = availableYears().find(year => state.start === `${year}-01-01` && state.end === `${year}-12-31`);
+      if (matched) {
+        state.year = matched;
+      } else if (state.start === (data.date_range.start || "") && state.end === (data.date_range.end || "")) {
+        state.year = "";
+      } else {
+        state.year = "custom";
+      }
+    }
+
+    function setYearOptions() {
+      const options = [
+        '<option value="">All data</option>',
+        ...availableYears().map(year => `<option value="${escapeHtml(year)}"${year === state.year ? " selected" : ""}>${escapeHtml(year)}</option>`),
+        `<option value="custom"${state.year === "custom" ? " selected" : ""}>Custom</option>`
+      ].join("");
+      byId.get("year-filter").innerHTML = options;
+    }
+
+    function applyYear(value) {
+      state.year = value;
+      if (value === "") {
+        state.start = data.date_range.start || "";
+        state.end = data.date_range.end || "";
+      } else if (value !== "custom") {
+        state.start = `${value}-01-01`;
+        state.end = `${value}-12-31`;
+      }
+      byId.get("date-start").value = state.start;
+      byId.get("date-end").value = state.end;
+    }
+
+    function isLegacyWallet(name) {
+      return name.startsWith("Legacy ");
+    }
+
+    function keepLegacyForHistoricalPeriod() {
+      if (!state.hideLegacy || state.wallet) return false;
+      const periodRows = tx.filter(inPeriod);
+      return periodRows.some(row => isLegacyWallet(row.wallet)) &&
+        !periodRows.some(row => !isLegacyWallet(row.wallet));
+    }
+
+    function hideLegacyForCurrentPeriod() {
+      return state.hideLegacy && !keepLegacyForHistoricalPeriod();
+    }
+
+    function activeWalletNames() {
+      return wallets
+        .filter(wallet => !hideLegacyForCurrentPeriod() || !isLegacyWallet(wallet.name))
+        .filter(wallet => !state.wallet || wallet.name === state.wallet)
+        .map(wallet => wallet.name);
+    }
+
+    function walletFilteredTransactions() {
+      const active = new Set(activeWalletNames());
+      return tx.filter(row => active.has(row.wallet));
+    }
+
+    function topExpenseCategories() {
+      return categories
+        .filter(row => row.parent_id === null && row.type === "expense")
+        .map(row => row.name);
+    }
+
+    function inPeriod(row) {
+      return (!state.start || row.date >= state.start) && (!state.end || row.date <= state.end);
+    }
+
+    function matchesSearch(row) {
+      const query = state.search.trim().toLowerCase();
+      if (!query) return true;
+      return [row.commentary, row.wallet, row.category, row.top_category, row.source, row.adjustment_reason]
+        .some(value => String(value || "").toLowerCase().includes(query));
+    }
+
+    function filteredTransactions() {
+      return walletFilteredTransactions().filter(row => {
+        if (!inPeriod(row)) return false;
+        if (state.top && row.top_category !== state.top) return false;
+        if (state.category && row.category !== state.category) return false;
+        if (state.type && row.type !== state.type) return false;
+        return matchesSearch(row);
+      });
+    }
+
+    function breakdownTransactions() {
+      return walletFilteredTransactions().filter(row => {
+        if (!inPeriod(row)) return false;
+        if (row.type !== "expense") return false;
+        if (state.breakdownTop && row.top_category !== state.breakdownTop) return false;
+        return matchesSearch(row);
+      });
+    }
+
+    function balanceAt(dateLimit, walletNames) {
+      const active = new Set(walletNames);
+      let total = wallets
+        .filter(wallet => active.has(wallet.name))
+        .reduce((sum, wallet) => sum + Number(wallet.initial_balance || 0), 0);
+      for (const row of tx) {
+        if (active.has(row.wallet) && (!dateLimit || row.date < dateLimit)) {
+          total += Number(row.signed_amount || 0);
+        }
+      }
+      return round(total);
+    }
+
+    function groupSum(rows, keyFn, valueFn) {
+      const map = new Map();
+      for (const row of rows) {
+        const key = keyFn(row);
+        map.set(key, round((map.get(key) || 0) + valueFn(row)));
+      }
+      return map;
+    }
+
+    function setOptions(id, values, selected, allLabel = "All") {
+      const element = byId.get(id);
+      element.innerHTML = `<option value="">${allLabel}</option>` + values
+        .map(value => `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${escapeHtml(value)}</option>`)
+        .join("");
+    }
+
+    function initControls() {
+      byId.set("year-filter", document.getElementById("year-filter"));
+      byId.set("date-start", document.getElementById("date-start"));
+      byId.set("date-end", document.getElementById("date-end"));
+      byId.set("wallet-filter", document.getElementById("wallet-filter"));
+      byId.set("top-filter", document.getElementById("top-filter"));
+      byId.set("category-filter", document.getElementById("category-filter"));
+      byId.set("breakdown-filter", document.getElementById("breakdown-filter"));
+      byId.set("type-filter", document.getElementById("type-filter"));
+      byId.set("search-filter", document.getElementById("search-filter"));
+      byId.set("hide-legacy", document.getElementById("hide-legacy"));
+
+      syncYearFromDates();
+      setYearOptions();
+      byId.get("date-start").value = state.start;
+      byId.get("date-end").value = state.end;
+      setOptions("wallet-filter", wallets.map(wallet => wallet.name), state.wallet);
+      setOptions("top-filter", [...new Set(categories.filter(row => row.parent_id === null).map(row => row.name))], state.top);
+      setOptions("category-filter", categories.filter(row => row.parent_id !== null).map(row => row.name), state.category);
+      setOptions("breakdown-filter", topExpenseCategories(), state.breakdownTop, "Auto: largest");
+
+      byId.get("year-filter").addEventListener("input", event => {
+        applyYear(event.target.value);
+        render();
+      });
+
+      for (const [key, id] of [["start", "date-start"], ["end", "date-end"], ["wallet", "wallet-filter"], ["top", "top-filter"], ["category", "category-filter"], ["breakdownTop", "breakdown-filter"], ["type", "type-filter"], ["search", "search-filter"]]) {
+        byId.get(id).addEventListener("input", event => {
+          state[key] = event.target.value;
+          if (key === "start" || key === "end") {
+            syncYearFromDates();
+            setYearOptions();
+          }
+          if (key === "top" && state.category) {
+            const selected = categories.find(row => row.name === state.category);
+            if (selected && selected.parent_name !== state.top) state.category = "";
+          }
+          render();
+        });
+      }
+      byId.get("hide-legacy").addEventListener("change", event => {
+        state.hideLegacy = event.target.checked;
+        render();
+      });
+    }
+
+    function updateDependentOptions() {
+      const walletValues = wallets
+        .filter(wallet => !hideLegacyForCurrentPeriod() || !isLegacyWallet(wallet.name))
+        .map(wallet => wallet.name);
+      if (state.wallet && !walletValues.includes(state.wallet)) state.wallet = "";
+      setOptions("wallet-filter", walletValues, state.wallet);
+      byId.get("wallet-filter").value = state.wallet;
+
+      const childValues = categories
+        .filter(row => row.parent_id !== null)
+        .filter(row => !state.top || row.parent_name === state.top)
+        .map(row => row.name);
+      if (state.category && !childValues.includes(state.category)) state.category = "";
+      setOptions("category-filter", childValues, state.category);
+      byId.get("category-filter").value = state.category;
+
+      const breakdownValues = topExpenseCategories();
+      if (state.breakdownTop && !breakdownValues.includes(state.breakdownTop)) state.breakdownTop = "";
+      setOptions("breakdown-filter", breakdownValues, state.breakdownTop, "Auto: largest");
+      byId.get("breakdown-filter").value = state.breakdownTop;
+    }
+
+    function renderKpis(rows) {
+      const income = rows.filter(row => row.type === "income").reduce((sum, row) => sum + Number(row.amount), 0);
+      const expense = rows.filter(row => row.type === "expense").reduce((sum, row) => sum + Number(row.amount), 0);
+      const net = income - expense;
+      const months = Math.max(1, monthRange(state.start || data.date_range.start, state.end || data.date_range.end).length);
+      byId.get("kpi-income").textContent = money(income);
+      byId.get("kpi-expense").textContent = money(expense);
+      byId.get("kpi-net").textContent = money(net);
+      byId.get("kpi-net").className = `value ${net >= 0 ? "amount-pos" : "amount-neg"}`;
+      byId.get("kpi-average").textContent = money(expense / months);
+    }
+
+    function svgEmpty(text) {
+      return `<div class="empty">${escapeHtml(text)}</div>`;
+    }
+
+    function renderMonthlyChart(rows) {
+      const months = monthRange(state.start || data.date_range.start, state.end || data.date_range.end);
+      if (!months.length) return svgEmpty("No dated transactions");
+      const incomeByMonth = groupSum(rows.filter(row => row.type === "income"), row => monthKey(row.date), row => Number(row.amount));
+      const expenseByMonth = groupSum(rows.filter(row => row.type === "expense"), row => monthKey(row.date), row => Number(row.amount));
+      const netByMonth = new Map(months.map(month => [month, round((incomeByMonth.get(month) || 0) - (expenseByMonth.get(month) || 0))]));
+      const max = Math.max(1, ...months.flatMap(month => [incomeByMonth.get(month) || 0, expenseByMonth.get(month) || 0, Math.abs(netByMonth.get(month) || 0)]));
+      const width = Math.max(720, months.length * 72);
+      const height = 250;
+      const base = 196;
+      const barW = 16;
+      const gap = width / months.length;
+      const netBase = 112;
+      const netScale = 74;
+      const netPoints = months.map((month, index) => {
+        const x = gap * index + gap / 2;
+        const y = netBase - ((netByMonth.get(month) || 0) / max) * netScale;
+        return `${x},${y}`;
+      }).join(" ");
+      const bars = months.map((month, index) => {
+        const x = gap * index + gap / 2;
+        const incomeH = ((incomeByMonth.get(month) || 0) / max) * 150;
+        const expenseH = ((expenseByMonth.get(month) || 0) / max) * 150;
+        return `
+          <rect x="${x - barW - 2}" y="${base - incomeH}" width="${barW}" height="${incomeH}" rx="3" fill="var(--income)"></rect>
+          <rect x="${x + 2}" y="${base - expenseH}" width="${barW}" height="${expenseH}" rx="3" fill="var(--expense)"></rect>
+          <text x="${x}" y="230" text-anchor="middle" font-size="11" fill="var(--muted)">${month.slice(5)}</text>
+        `;
+      }).join("");
+      return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="260" role="img" aria-label="Income expenses and net by month">
+        <line x1="0" y1="${base}" x2="${width}" y2="${base}" stroke="var(--border)"></line>
+        <line x1="0" y1="${netBase}" x2="${width}" y2="${netBase}" stroke="var(--border)" stroke-dasharray="4 6"></line>
+        ${bars}
+        <polyline points="${netPoints}" fill="none" stroke="var(--accent-2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+      </svg>`;
+    }
+
+    function colorAt(index) {
+      return chartColors[index % chartColors.length];
+    }
+
+    function polarPoint(cx, cy, radius, angle) {
+      return {
+        x: cx + radius * Math.cos(angle - Math.PI / 2),
+        y: cy + radius * Math.sin(angle - Math.PI / 2)
+      };
+    }
+
+    function pieSlicePath(cx, cy, radius, startAngle, endAngle) {
+      if (endAngle - startAngle >= Math.PI * 2 - 0.0001) return "";
+      const start = polarPoint(cx, cy, radius, startAngle);
+      const end = polarPoint(cx, cy, radius, endAngle);
+      const largeArc = endAngle - startAngle > Math.PI ? 1 : 0;
+      return `M ${cx} ${cy} L ${start.x} ${start.y} A ${radius} ${radius} 0 ${largeArc} 1 ${end.x} ${end.y} Z`;
+    }
+
+    function renderPieChart(entries, emptyText) {
+      if (!entries.length) return svgEmpty(emptyText);
+      const total = entries.reduce((sum, [, value]) => sum + Number(value), 0);
+      if (!total) return svgEmpty(emptyText);
+      let cursor = 0;
+      const slices = entries.map(([label, value], index) => {
+        const amount = Number(value);
+        const start = cursor;
+        const end = cursor + amount / total * Math.PI * 2;
+        cursor = end;
+        const color = colorAt(index);
+        const title = `${label}: ${money(amount)} (${Math.round(amount / total * 1000) / 10}%)`;
+        if (end - start >= Math.PI * 2 - 0.0001) {
+          return `<circle cx="110" cy="110" r="96" fill="${color}"><title>${escapeHtml(title)}</title></circle>`;
+        }
+        return `<path d="${pieSlicePath(110, 110, 96, start, end)}" fill="${color}"><title>${escapeHtml(title)}</title></path>`;
+      }).join("");
+      const legend = entries.map(([label, value], index) => {
+        const share = total ? Number(value) / total * 100 : 0;
+        return `<div class="legend-row">
+          <span class="legend-swatch" style="background:${colorAt(index)}"></span>
+          <span class="legend-label">${escapeHtml(label)}</span>
+          <span class="legend-value">${money(value)}</span>
+          <span class="legend-share">${share.toFixed(1)}%</span>
+        </div>`;
+      }).join("");
+      return `<div class="pie-layout">
+        <div class="pie-figure">
+          <svg class="pie-svg" viewBox="0 0 220 220" role="img" aria-label="Expenses by top category pie chart">
+            ${slices}
+            <circle cx="110" cy="110" r="42" fill="var(--surface)"></circle>
+          </svg>
+        </div>
+        <div class="pie-side">
+          <div class="pie-total" aria-label="Total expenses">
+            <span class="pie-total-label">Total</span>
+            <span class="pie-total-value">${money(total)}</span>
+          </div>
+          <div class="chart-legend" id="category-chart-legend">${legend}</div>
+        </div>
+      </div>`;
+    }
+
+    function treemapCells(entries, x, y, width, height, depth = 0) {
+      if (!entries.length) return [];
+      if (entries.length === 1) {
+        const [label, value] = entries[0];
+        return [{ label, value: Number(value), x, y, width, height, depth }];
+      }
+      const total = entries.reduce((sum, [, value]) => sum + Number(value), 0);
+      let splitIndex = 1;
+      let leftTotal = Number(entries[0][1]);
+      while (splitIndex < entries.length - 1 && Math.abs((leftTotal + Number(entries[splitIndex][1])) - total / 2) < Math.abs(leftTotal - total / 2)) {
+        leftTotal += Number(entries[splitIndex][1]);
+        splitIndex += 1;
+      }
+      const first = entries.slice(0, splitIndex);
+      const second = entries.slice(splitIndex);
+      const ratio = total ? leftTotal / total : 0.5;
+      if (width >= height) {
+        const firstWidth = width * ratio;
+        return [
+          ...treemapCells(first, x, y, firstWidth, height, depth + 1),
+          ...treemapCells(second, x + firstWidth, y, width - firstWidth, height, depth + 1)
+        ];
+      }
+      const firstHeight = height * ratio;
+      return [
+        ...treemapCells(first, x, y, width, firstHeight, depth + 1),
+        ...treemapCells(second, x, y + firstHeight, width, height - firstHeight, depth + 1)
+      ];
+    }
+
+    function renderTreemap(entries, emptyText) {
+      if (!entries.length) return svgEmpty(emptyText);
+      const total = entries.reduce((sum, [, value]) => sum + Number(value), 0);
+      if (!total) return svgEmpty(emptyText);
+      const cells = treemapCells(entries, 0, 0, 100, 100);
+      const tiles = cells.map((cell, index) => {
+        const share = cell.value / total * 100;
+        const area = cell.width * cell.height;
+        const showText = area >= 3.8;
+        const showValue = area >= 8;
+        const color = colorAt(index + 1);
+        return `<div class="treemap-tile" style="left:${cell.x}%;top:${cell.y}%;width:${cell.width}%;height:${cell.height}%;background:linear-gradient(135deg, ${color} 0%, color-mix(in srgb, ${color} 62%, #ffffff) 100%);" title="${escapeHtml(`${cell.label}: ${money(cell.value)} (${share.toFixed(1)}%)`)}">
+          ${showText ? `<div class="treemap-name">${escapeHtml(cell.label)}</div>` : ""}
+          ${showValue ? `<div class="treemap-value">${money(cell.value)} · ${share.toFixed(1)}%</div>` : ""}
+        </div>`;
+      }).join("");
+      return `<div class="treemap" role="img" aria-label="Selected category breakdown treemap">${tiles}</div>`;
+    }
+
+    function renderCumulativeNetChart(rows) {
+      const months = monthRange(state.start || data.date_range.start, state.end || data.date_range.end);
+      if (!months.length) return svgEmpty("No dated transactions");
+      const incomeByMonth = groupSum(rows.filter(row => row.type === "income"), row => monthKey(row.date), row => Number(row.amount));
+      const expenseByMonth = groupSum(rows.filter(row => row.type === "expense"), row => monthKey(row.date), row => Number(row.amount));
+      let running = 0;
+      const points = months.map(month => {
+        running = round(running + (incomeByMonth.get(month) || 0) - (expenseByMonth.get(month) || 0));
+        return [month, running];
+      });
+      const values = points.map(([, value]) => value);
+      const min = Math.min(...values, 0);
+      const max = Math.max(...values, 1);
+      const width = Math.max(720, months.length * 72);
+      const height = 250;
+      const top = 30;
+      const chartH = 160;
+      const range = Math.max(1, max - min);
+      const gap = width / Math.max(1, points.length - 1);
+      const yFor = value => top + chartH - ((value - min) / range) * chartH;
+      const zeroY = yFor(0);
+      const coords = points.map(([month, value], index) => {
+        const x = points.length === 1 ? width / 2 : index * gap;
+        return { month, value, x, y: yFor(value) };
+      });
+      const poly = coords.map(point => `${point.x},${point.y}`).join(" ");
+      const area = coords.length
+        ? `M ${coords[0].x} ${zeroY} L ${coords.map(point => `${point.x} ${point.y}`).join(" L ")} L ${coords[coords.length - 1].x} ${zeroY} Z`
+        : "";
+      const dots = coords.map(point => `<circle cx="${point.x}" cy="${point.y}" r="3.5" fill="${point.value >= 0 ? "var(--income)" : "var(--expense)"}"><title>${escapeHtml(`${point.month}: ${money(point.value)}`)}</title></circle>`).join("");
+      const labels = points.map(([month], index) => {
+        const x = points.length === 1 ? width / 2 : index * gap;
+        return `<text x="${x}" y="230" text-anchor="middle" font-size="11" fill="var(--muted)">${month.slice(5)}</text>`;
+      }).join("");
+      const ending = points.length ? points[points.length - 1][1] : 0;
+      return `<svg viewBox="0 0 ${width} ${height}" width="100%" height="260" role="img" aria-label="Cumulative net cash flow">
+        <line x1="0" y1="${zeroY}" x2="${width}" y2="${zeroY}" stroke="var(--border)" stroke-dasharray="4 6"></line>
+        <path d="${area}" fill="rgba(100, 108, 255, 0.12)"></path>
+        <polyline points="${poly}" fill="none" stroke="var(--accent-2)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"></polyline>
+        ${dots}
+        <text x="${width - 2}" y="18" text-anchor="end" font-size="11" font-weight="760" fill="var(--muted)">Ending cumulative net</text>
+        <text x="${width - 2}" y="38" text-anchor="end" font-size="15" font-weight="820" fill="${ending >= 0 ? "var(--income)" : "var(--expense)"}">${money(ending)}</text>
+        ${labels}
+      </svg>`;
+    }
+
+    function renderCashflowTable(rows) {
+      const walletNames = activeWalletNames();
+      const months = monthRange(state.start || data.date_range.start, state.end || data.date_range.end);
+      if (!months.length) return svgEmpty("No months in range");
+      const expenseTops = [...new Set(rows.filter(row => row.type === "expense").map(row => row.top_category))].sort();
+      const rowsByMonth = new Map(months.map(month => [month, rows.filter(row => monthKey(row.date) === month)]));
+      const line = (label, fn, className = "") => `<tr><td>${escapeHtml(label)}</td>${months.map(month => `<td class="${className}">${money(fn(month))}</td>`).join("")}</tr>`;
+      const header = `<thead><tr><th>Line</th>${months.map(month => `<th>${month}</th>`).join("")}</tr></thead>`;
+      const body = [
+        line("Opening balance", month => balanceAt(monthStart(month), walletNames)),
+        line("Income", month => rowsByMonth.get(month).filter(row => row.type === "income").reduce((sum, row) => sum + Number(row.amount), 0), "amount-pos"),
+        ...expenseTops.map(top => line(`Expense: ${top}`, month => rowsByMonth.get(month).filter(row => row.type === "expense" && row.top_category === top).reduce((sum, row) => sum + Number(row.amount), 0), "amount-neg")),
+        line("System movements", month => rowsByMonth.get(month).filter(row => row.type === "system").reduce((sum, row) => sum + Number(row.signed_amount), 0), "amount-system"),
+        line("Net movement", month => rowsByMonth.get(month).reduce((sum, row) => sum + Number(row.signed_amount), 0)),
+        line("Ending balance", month => balanceAt(monthEndExclusive(month), walletNames))
+      ].join("");
+      return `<table>${header}<tbody>${body}</tbody></table>`;
+    }
+
+    function renderWalletBalanceTable() {
+      const walletNames = activeWalletNames();
+      const months = monthRange(state.start || data.date_range.start, state.end || data.date_range.end);
+      if (!walletNames.length || !months.length) return svgEmpty("No wallet balances in the current filters");
+      const header = `<thead><tr><th>Wallet</th>${months.map(month => `<th>${month}</th>`).join("")}</tr></thead>`;
+      const body = [
+        ...walletNames.map(wallet => `<tr><td>${escapeHtml(wallet)}</td>${months.map(month => {
+          const value = balanceAt(monthEndExclusive(month), [wallet]);
+          return `<td class="${value >= 0 ? "amount-pos" : "amount-neg"}">${money(value)}</td>`;
+        }).join("")}</tr>`),
+        `<tr><td>Total</td>${months.map(month => {
+          const value = balanceAt(monthEndExclusive(month), walletNames);
+          return `<td class="${value >= 0 ? "amount-pos" : "amount-neg"}">${money(value)}</td>`;
+        }).join("")}</tr>`
+      ].join("");
+      return `<table>${header}<tbody>${body}</tbody></table>`;
+    }
+
+    function renderTransactions(rows) {
+      if (!rows.length) return svgEmpty("No transactions match the current filters");
+      const sorted = [...rows].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+      const body = sorted.map(row => {
+        const amountClass = row.type === "system" ? "amount-system" : Number(row.signed_amount) >= 0 ? "amount-pos" : "amount-neg";
+        const marker = row.transfer_group ? "Transfer" : row.adjustment_reason ? row.adjustment_reason : row.type;
+        return `<tr>
+          <td>${escapeHtml(row.date)}</td>
+          <td class="${amountClass}">${money(row.signed_amount)}</td>
+          <td>${escapeHtml(row.wallet)}</td>
+          <td>${escapeHtml(row.top_category)} / ${escapeHtml(row.category)}</td>
+          <td><span class="pill">${escapeHtml(marker)}</span></td>
+          <td class="tx-comment">${escapeHtml(row.commentary)}</td>
+        </tr>`;
+      }).join("");
+      return `<table><thead><tr><th>Date</th><th>Amount</th><th>Wallet</th><th>Category</th><th>Type</th><th>Comment</th></tr></thead><tbody>${body}</tbody></table>`;
+    }
+
+    function render() {
+      updateDependentOptions();
+      const rows = filteredTransactions();
+      const expenseByTop = [...groupSum(rows.filter(row => row.type === "expense"), row => row.top_category, row => Number(row.amount)).entries()]
+        .sort((a, b) => b[1] - a[1]);
+      const breakdownPool = breakdownTransactions();
+      const breakdownByTop = [...groupSum(breakdownPool, row => row.top_category, row => Number(row.amount)).entries()]
+        .sort((a, b) => b[1] - a[1]);
+      const selectedTop = state.breakdownTop || (breakdownByTop[0] ? breakdownByTop[0][0] : "");
+      const breakdownRows = breakdownPool.filter(row => !selectedTop || row.top_category === selectedTop);
+      const expenseByCategory = [...groupSum(breakdownRows, row => row.category, row => Number(row.amount)).entries()]
+        .sort((a, b) => b[1] - a[1]);
+      renderKpis(rows);
+      document.getElementById("monthly-chart").innerHTML = renderMonthlyChart(rows);
+      document.getElementById("category-chart").innerHTML = renderPieChart(expenseByTop, "No expenses in the current filters");
+      document.getElementById("cumulative-net-chart").innerHTML = renderCumulativeNetChart(rows);
+      document.getElementById("breakdown-chart").innerHTML = renderTreemap(expenseByCategory, "No category breakdown in the current filters");
+      document.getElementById("cashflow-table").innerHTML = renderCashflowTable(rows);
+      document.getElementById("wallet-balance-table").innerHTML = renderWalletBalanceTable();
+      document.getElementById("transactions-table").innerHTML = renderTransactions(rows);
+    }
+
+    initControls();
+    render();
+  </script>
+</body>
+</html>

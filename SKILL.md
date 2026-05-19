@@ -1,9 +1,9 @@
 ---
-name: budget
+name: andromeda-budget-skill
 description: Local SQLite personal budget tracking. Use for recording income, expenses, transfers, corrections, monthly budgets, wallet balances, and factual spending reports. The agent must use scripts/budget_cli.py instead of writing SQL directly.
 ---
 
-# Budget
+# andromeda-budget-skill
 
 Use this skill to maintain a local personal budget in SQLite.
 
@@ -21,6 +21,15 @@ All data stays inside `{baseDir}`. The default database is:
 - Store transaction amounts as positive numbers. The category type determines the sign in balances.
 - Use child categories for transactions and top-level categories for budgets.
 - For missing or ambiguous date, amount, category, wallet, or transfer direction, ask one concise clarification.
+
+## User-Facing Answer Style
+
+When answering finance questions, format the response clearly and warmly with tasteful emojis. Keep it factual and compact:
+
+- Use relevant section markers such as `💰 Balance`, `📊 Spending`, `📅 Period`, `🧾 Transactions`, `✅ Within budget`, or `⚠️ Over budget`.
+- Prefer short Markdown bullets or a small table when it makes numbers easier to scan.
+- Use emojis only in the human-facing answer, not inside CLI commands, JSON, or stored transaction data.
+- Do not let the friendly style turn into financial, investment, credit, or affordability advice.
 
 ## Setup
 
@@ -88,6 +97,17 @@ python3 "{baseDir}/scripts/budget_cli.py" report --month 2026-02 --json
 python3 "{baseDir}/scripts/budget_cli.py" weekly --start 2026-02-08 --json
 python3 "{baseDir}/scripts/budget_cli.py" doctor --json
 ```
+
+Open or refresh the local dashboard:
+
+```bash
+python3 "{baseDir}/scripts/budget_cli.py" dashboard --open --json
+```
+
+If the user asks to "open the dashboard", "show the dashboard", or "refresh the
+dashboard", run the dashboard command. It updates the private JSON snapshot and
+self-contained HTML before opening the local file. The dashboard is read-only,
+local-only, and does not send data to external services.
 
 Mutating commands support `--dry-run`.
 

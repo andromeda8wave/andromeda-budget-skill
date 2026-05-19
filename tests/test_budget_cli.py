@@ -383,6 +383,158 @@ class BudgetCliTests(unittest.TestCase):
         self.assertEqual(weekly["expense"], 200.0)
         self.assertEqual(weekly["previous_expense"], 100.0)
 
+    def test_dashboard_writes_snapshot_and_self_contained_html_without_mutating_db(self):
+        self.init_db()
+        run_cli(
+            self.db,
+            "add",
+            "--date",
+            "2026-02-03",
+            "--amount",
+            "125.50",
+            "--category",
+            "Snacks",
+            "--wallet",
+            "Main debit",
+            "--comment",
+            "synthetic snack",
+            "--json",
+        )
+        run_cli(
+            self.db,
+            "add",
+            "--date",
+            "2026-02-04",
+            "--amount",
+            "1000",
+            "--category",
+            "Revenues",
+            "--wallet",
+            "Main debit",
+            "--json",
+        )
+        run_cli(
+            self.db,
+            "transfer",
+            "--date",
+            "2026-02-05",
+            "--amount",
+            "300",
+            "--from-wallet",
+            "Main debit",
+            "--to-wallet",
+            "Cash",
+            "--json",
+        )
+        output_dir = Path(self.tmp.name) / "dashboard"
+        with connect(self.db) as conn:
+            before_count = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+
+        dashboard = read_json(
+            run_cli(
+                self.db,
+                "dashboard",
+                "--output-dir",
+                str(output_dir),
+                "--json",
+            )
+        )
+
+        with connect(self.db) as conn:
+            after_count = conn.execute("SELECT COUNT(*) FROM transactions").fetchone()[0]
+        self.assertEqual(before_count, after_count)
+        self.assertIs(dashboard["ok"], True)
+        self.assertEqual(dashboard["counts"]["transactions"], 4)
+        self.assertEqual(dashboard["date_range"], {"start": "2026-02-03", "end": "2026-02-05"})
+        data_path = Path(dashboard["data_path"])
+        html_path = Path(dashboard["html_path"])
+        self.assertEqual(data_path, output_dir / "dashboard-data.json")
+        self.assertEqual(html_path, output_dir / "dashboard.html")
+        self.assertTrue(data_path.exists())
+        self.assertTrue(html_path.exists())
+
+        snapshot = json.loads(data_path.read_text(encoding="utf-8"))
+        self.assertIn("generated_at", snapshot)
+        self.assertEqual(snapshot["counts"]["wallets"], 3)
+        self.assertEqual(snapshot["counts"]["transactions"], 4)
+        self.assertEqual(snapshot["date_range"]["start"], "2026-02-03")
+        self.assertNotIn(str(self.db), data_path.read_text(encoding="utf-8"))
+        self.assertNotIn(str(self.db), html_path.read_text(encoding="utf-8"))
+
+        transactions = snapshot["transactions"]
+        signed = {row["category"]: row["signed_amount"] for row in transactions if row["category"] in {"Snacks", "Revenues"}}
+        self.assertEqual(signed["Snacks"], -125.5)
+        self.assertEqual(signed["Revenues"], 1000.0)
+        transfer_rows = [row for row in transactions if row["transfer_group"]]
+        self.assertEqual(len(transfer_rows), 2)
+        self.assertEqual(sum(row["signed_amount"] for row in transfer_rows), 0)
+        self.assertTrue(all(row["type"] == "system" for row in transfer_rows))
+
+        html = html_path.read_text(encoding="utf-8")
+        self.assertIn("window.__BUDGET_DASHBOARD_DATA__", html)
+        self.assertIn("synthetic snack", html)
+        self.assertNotIn('<div class="label">Ending balance</div>', html)
+        self.assertNotIn('<div class="label">Largest category</div>', html)
+        self.assertNotIn('<div class="label">Transactions</div>', html)
+        self.assertIn("Ending balance by wallet", html)
+        self.assertIn("wallet-balance-table", html)
+        self.assertIn("renderPieChart", html)
+        self.assertIn("renderTreemap", html)
+        self.assertIn("renderCumulativeNetChart", html)
+        self.assertIn("Cumulative net cash flow", html)
+        self.assertNotIn("Balance trend", html)
+        self.assertIn("category-chart-legend", html)
+        self.assertIn("year-filter", html)
+        self.assertIn("availableYears", html)
+        self.assertIn("applyYear", html)
+        self.assertIn("breakdown-filter", html)
+        self.assertIn("breakdownTop", html)
+        self.assertIn("breakdownTransactions", html)
+        self.assertIn('class="pie-total"', html)
+        self.assertNotIn(">Total</text>", html)
+        self.assertIn("treemap-tile", html)
+        self.assertIn("Codex Aurora Glass", html)
+        self.assertIn("backdrop-filter: blur(22px)", html)
+        self.assertIn("radial-gradient", html)
+        self.assertNotIn('<header class="topbar">', html)
+        self.assertNotIn("dashboard-subtitle", html)
+        self.assertNotIn("generated ${data.generated_at}", html)
+        self.assertNotIn("https://", html)
+        self.assertNotIn("http://", html)
+        self.assertNotIn("__DASHBOARD_DATA_PLACEHOLDER__", html)
+
+    def test_public_package_tracks_dashboard_template(self):
+        template = ROOT / "dashboard" / "template.html"
+        self.assertTrue(template.exists())
+
+        if (ROOT / ".git").exists():
+            tracked = subprocess.run(
+                ["git", "ls-files", "--error-unmatch", "dashboard/template.html"],
+                cwd=ROOT,
+                text=True,
+                capture_output=True,
+            )
+            self.assertEqual(tracked.returncode, 0, tracked.stderr)
+
+    def test_public_metadata_uses_andromeda_name_and_author_contacts(self):
+        skill = (ROOT / "SKILL.md").read_text(encoding="utf-8")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        license_text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        memento = (ROOT / "Memento.md").read_text(encoding="utf-8")
+        old_title = "OpenClaw" + " Budget Skill"
+        old_slug = "openclaw-" + "budget-skill"
+
+        for text in (skill, readme, license_text, memento):
+            self.assertIn("andromeda-budget-skill", text)
+            self.assertNotIn(old_title, text)
+            self.assertNotIn(old_slug, text)
+
+        self.assertIn("name: andromeda-budget-skill", skill)
+        self.assertIn("💰", skill)
+        self.assertIn("Mikhail Pokoptsev", readme)
+        self.assertIn("https://github.com/andromeda8wave", readme)
+        self.assertIn("https://www.linkedin.com/in/mikhail-pokoptsev/", readme)
+
 
 if __name__ == "__main__":
     unittest.main()
